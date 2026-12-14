@@ -1,16 +1,14 @@
 import express from "express";
-import {
-  books,
-  findBookById,
-  searchByTitle,
-  countAvailable,
-  getBooksFromDb,
-  getBookOrThrow,
-} from "./books.js";
+import booksRouter from "./routes/books.router.js";
+import { logger } from "./middlewares/logger.js";
+import { notFound, errorHandler } from "./middlewares/error.js";
 import { users, findUserById, findByEmail, countAdmins } from "./users.js";
 
 const app = express();
 const PORT = 3000;
+
+app.use(express.json());
+app.use(logger);
 
 function sanitizeUser(user) {
   const { password, ...safeUser } = user;
@@ -21,37 +19,8 @@ app.get("/", (req, res) => {
   res.json({ message: "Library API", version: "1.0.0" });
 });
 
-// --- BOOKS ROUTES ---
-app.get("/books", async (req, res) => {
-  try {
-    const dbBooks = await getBooksFromDb();
-    const q = req.query.q;
+app.use("/books", booksRouter);
 
-    if (q) {
-      const filtered = dbBooks.filter((book) =>
-        book.title.toLowerCase().includes(String(q).toLowerCase())
-      );
-      return res.json(filtered);
-    }
-
-    res.json(dbBooks);
-  } catch (error) {
-    res.status(500).json({ message: error.message });
-  }
-});
-
-app.get("/books/:id", async (req, res) => {
-  try {
-    await getBooksFromDb();
-    const id = Number(req.params.id);
-    const book = getBookOrThrow(id);
-    res.json(book);
-  } catch (error) {
-    res.status(404).json({ message: error.message });
-  }
-});
-
-// --- USERS ROUTES ---
 app.get("/users", (req, res) => {
   const { email } = req.query;
 
@@ -80,7 +49,9 @@ app.get("/users/:id", (req, res) => {
   res.json(sanitizeUser(user));
 });
 
-// --- SERVER LISTEN ---
+app.use(notFound);
+app.use(errorHandler);
+
 app.listen(PORT, () => {
   console.log(`Server running at http://localhost:${PORT}`);
 });

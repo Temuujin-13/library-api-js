@@ -33,3 +33,34 @@ export function getBookOrThrow(id) {
   }
   return book;
 }
+
+
+
+let nextId = 4;
+
+export function addBook(input) {
+  const book = {
+    id: nextId++,
+    isAvailable: true,
+    ...input,
+  };
+  books.push(book);
+  return book;
+}
+
+export function updateBook(id, changes) {
+  const book = findBookById(id);
+  if (!book) return null;
+
+  const { id: _ignoredId, ...safeChanges } = changes;
+  Object.assign(book, safeChanges);
+  return book;
+}
+
+export function removeBook(id) {
+  const index = books.findIndex((book) => book.id === id);
+  if (index === -1) return false;
+
+  books.splice(index, 1);
+  return true;
+}
