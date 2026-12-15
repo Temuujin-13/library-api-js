@@ -1,74 +1,90 @@
-import { books } from "../books.js"; // Алдаа 01 засвар: импортын замд .js өргөтгөл заавал бичиж өгсөн[cite: 5]
+import { prisma } from "../db.js";
 
-export function list(req, res) {
+export async function list(req, res) {
+  const books = await prisma.book.findMany({
+    orderBy: { id: "asc" },
+  });
   res.json(books);
 }
 
-export function search(req, res) {
-  const q = String(req.query.q || "").toLowerCase();
-  const results = books.filter((b) =>
-    String(b.title || "").toLowerCase().includes(q)
-  );
+export async function search(req, res) {
+  const q = String(req.query.q || "");
+  const results = await prisma.book.findMany({
+    where: {
+      title: {
+        contains: q,
+        mode: "insensitive",
+      },
+    },
+    orderBy: { id: "asc" },
+  });
   res.json(results);
 }
 
-export function getOne(req, res) {
-  const id = Number(req.params.id); // Алдаа 05 засвар: URL-аас ирэх string id-г Number() болгож хөрвүүлэн === харьцуулалтыг зөв болгосон[cite: 9]
-  const book = books.find((b) => b.id === id);
+export async function getOne(req, res) {
+  const id = Number(req.params.id);
+  if (Number.isNaN(id)) {
+    return res.status(400).json({ message: "wrong id" });
+  }
+
+  const book = await prisma.book.findUnique({
+    where: { id },
+  });
 
   if (!book) {
-    return res.status(404).json({ message: "Book not found" }); // Алдаа 06 засвар: 404 хариу буцаагаад функцээс шууд гарахын тулд return нэмсэн[cite: 10]
+    return res.status(404).json({ message: "Not found" });
   }
 
   res.json(book);
 }
 
-export function create(req, res) {
-  const { title, author } = req.body || {}; // Алдаа 04 засвар: express.json() дээш гарснаар req.body зөв задрах ба хоосон хүсэлтэд fallback өгсөн[cite: 8]
+export async function create(req, res) {
+  const { title, price, isAvailable } = req.body || {};
 
-  if (!title) {
-    return res.status(400).json({ message: "title is required" }); // Алдаа 06 засвар: return нэмж 400 явуулсны дараа доорх 201 код руу орж headers алдаа гарахаас сэргийлсэн[cite: 10]
+  if (!title || typeof price !== "number") {
+    return res.status(400).json({ message: "Incomplete information" });
   }
 
-  const nextId =
-    books.length > 0 ? Math.max(...books.map((b) => Number(b.id) || 0)) + 1 : 1;
+  const book = await prisma.book.create({
+    data: {
+      title,
+      price,
+      ...(isAvailable !== undefined && { isAvailable }),
+    },
+  });
 
-  const newBook = {
-    id: nextId,
-    title,
-    author: author || "Unknown",
-  };
-
-  books.push(newBook);
-  res.status(201).json(newBook);
+  res.status(201).json(book);
 }
 
-export function update(req, res) {
-  const id = Number(req.params.id); // Алдаа 05 засвар: req.params.id-г тоо болгож хөрвүүлсэн[cite: 9]
-  const book = books.find((b) => b.id === id);
-
-  if (!book) {
-    return res.status(404).json({ message: "Book not found" }); // Алдаа 06 засвар: return нэмж давхар хариу илгээхээс сэргийлсэн[cite: 10]
+export async function update(req, res) {
+  const id = Number(req.params.id);
+  if (Number.isNaN(id)) {
+    return res.status(400).json({ message: "wrong id" });
   }
 
-  if (req.body?.title !== undefined) {
-    book.title = req.body.title;
+  try {
+    const book = await prisma.book.update({
+      where: { id },
+      data: req.body,
+    });
+    res.json(book);
+  } catch {
+    return res.status(404).json({ message: "Not found" });
   }
-  if (req.body?.author !== undefined) {
-    book.author = req.body.author;
-  }
-
-  res.json(book);
 }
 
-export function remove(req, res) {
-  const id = Number(req.params.id); // Алдаа 05 засвар: req.params.id-г Number() болгож хөрвүүлсэн[cite: 9]
-  const index = books.findIndex((b) => b.id === id);
-
-  if (index === -1) {
-    return res.status(404).json({ message: "Book not found" }); // Алдаа 06 засвар: return нэмж функцээс эрт буцаасан[cite: 10]
+export async function remove(req, res) {
+  const id = Number(req.params.id);
+  if (Number.isNaN(id)) {
+    return res.status(400).json({ message: "wrong id" });
   }
 
-  const [deleted] = books.splice(index, 1);
-  res.json(deleted);
+  try {
+    await prisma.book.delete({
+      where: { id },
+    });
+    res.status(204).end();
+  } catch {
+    return res.status(404).json({ message: "Not found" });
+  }
 }
