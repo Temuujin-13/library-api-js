@@ -1,10 +1,17 @@
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
 generator client {
   provider = "prisma-client-js"
 }
 
-datasource db {
-  provider = "postgresql"
-  url      = env("DATABASE_URL")
+model Author {
+  id    Int    @id @default(autoincrement())
+  name  String
+  email String @unique
+  books Book[]
 }
 
 model Book {
@@ -13,4 +20,7 @@ model Book {
   price       Int
   isAvailable Boolean  @default(true)
   createdAt   DateTime @default(now())
+
+  authorId Int
+  author   Author @relation(fields: [authorId], references: [id])
 }

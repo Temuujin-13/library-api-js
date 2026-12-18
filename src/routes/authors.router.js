@@ -1,0 +1,12 @@
+import { Router } from "express";
+import * as c from "../controllers/authors.controller.js";
+
+const router = Router();
+
+router.get("/", c.listAuthors);
+router.get("/:id", c.getAuthor);
+router.post("/", c.createAuthor);
+router.get("/:id/books", c.getAuthorBooks);
+router.post("/:id/books", c.createAuthorBook);
+
+export default router;
